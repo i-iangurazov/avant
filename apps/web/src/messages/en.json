@@ -36,6 +36,12 @@
   "avantech": {
     "brand": "Avantech Plumbing",
     "actions": {
+      "increaseQty": "Increase quantity",
+      "decreaseQty": "Decrease quantity",
+      "qty": "Qty",
+      "removeItem": "Remove item",
+      "addToCart": "Add to cart",
+      "openSettings": "Catalog settings",
       "selectVariant": "Select variant: {variant}"
     },
     "attributes": {
@@ -64,7 +70,18 @@
       "searchEmpty": "No products match this search.",
       "priceFrom": "Price from",
       "selectedPrice": "Selected price",
-      "backToAll": "Back to all products"
+      "backToAll": "Back to all products",
+      "chooseVariantForCart": "Select a variant to add this product"
+    },
+    "cart": {
+      "title": "Cart",
+      "subtitle": "Review items before sending the order.",
+      "empty": "Your cart is empty.",
+      "total": "Total",
+      "order": "Place order",
+      "sending": "Sending...",
+      "orderSuccess": "Order sent to the manager.",
+      "orderFailed": "Could not send the order."
     },
     "auth": {
       "title": "Admin sign in",

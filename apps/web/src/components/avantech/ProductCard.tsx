@@ -3,11 +3,15 @@
 import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { ShoppingBag } from 'lucide-react';
 import type { CatalogProduct, CatalogVariant } from '@plumbing/catalog/catalogApi';
+import type { CartItemInput } from '@/lib/cart/cartStore';
 import { formatDisplayTitle } from '@/lib/formatTitle';
 import { useLanguage } from '@/lib/useLanguage';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { BLUR_SLATE } from '@/lib/imagePlaceholder';
+import QuantityStepper from './QuantityStepper';
 import VariantChips from './VariantChips';
 
 type Props = {
@@ -16,6 +20,12 @@ type Props = {
   highlight?: boolean;
   autoSelectVariantId?: string | null;
   formatPrice: (price: number) => string;
+  procurementModeEnabled?: boolean;
+  getCartQuantity?: (variantId: string) => number;
+  onAddToCart?: (item: CartItemInput) => void;
+  onIncrement?: (variantId: string) => void;
+  onDecrement?: (variantId: string) => void;
+  onSetQuantity?: (variantId: string, quantity: number) => void;
 };
 
 export default function ProductCard({
@@ -24,9 +34,16 @@ export default function ProductCard({
   highlight,
   autoSelectVariantId,
   formatPrice,
+  procurementModeEnabled = false,
+  getCartQuantity,
+  onAddToCart,
+  onIncrement,
+  onDecrement,
+  onSetQuantity,
 }: Props) {
   const { lang } = useLanguage();
   const tCatalog = useTranslations('avantech.catalog');
+  const tActions = useTranslations('avantech.actions');
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const productName = useMemo(() => formatDisplayTitle(product.name, lang), [product.name, lang]);
@@ -53,6 +70,28 @@ export default function ProductCard({
       return;
     }
     setSelectedVariantId(variantId);
+  };
+
+  const cartVariantId = useMemo(() => {
+    if (!procurementModeEnabled || !getCartQuantity) return null;
+    return activeVariants.find((variant) => getCartQuantity(variant.id) > 0)?.id ?? null;
+  }, [activeVariants, getCartQuantity, procurementModeEnabled]);
+
+  const displaySelectedVariantId = selectedVariantId ?? cartVariantId;
+  const selectedVariant =
+    activeVariants.find((variant) => variant.id === displaySelectedVariantId) ?? null;
+  const selectedQuantity = selectedVariant && getCartQuantity ? getCartQuantity(selectedVariant.id) : 0;
+
+  const handleAddToCart = () => {
+    if (!selectedVariant || !onAddToCart) return;
+    onAddToCart({
+      variantId: selectedVariant.id,
+      productId: product.id,
+      productName,
+      variantLabel: selectedVariant.label,
+      price: selectedVariant.price,
+      imageUrl: product.imageUrl ?? null,
+    });
   };
 
   return (
@@ -100,10 +139,42 @@ export default function ProductCard({
 
       <VariantChips
         variants={activeVariants}
-        selectedVariantId={selectedVariantId}
+        selectedVariantId={displaySelectedVariantId}
         onSelect={handleSelectVariant}
         formatPrice={formatPrice}
       />
+
+      {procurementModeEnabled ? (
+        <div className="mt-auto border-t border-border pt-3">
+          {selectedVariant ? (
+            selectedQuantity > 0 ? (
+              <QuantityStepper
+                value={selectedQuantity}
+                onIncrement={() => onIncrement?.(selectedVariant.id)}
+                onDecrement={() => onDecrement?.(selectedVariant.id)}
+                onChange={(next) => onSetQuantity?.(selectedVariant.id, next)}
+                increaseLabel={tActions('increaseQty')}
+                decreaseLabel={tActions('decreaseQty')}
+                className="justify-start"
+              />
+            ) : (
+              <Button
+                type="button"
+                className="w-full rounded-md"
+                onClick={handleAddToCart}
+                disabled={!onAddToCart}
+              >
+                <ShoppingBag className="size-4" />
+                <span>{tActions('addToCart')}</span>
+              </Button>
+            )
+          ) : (
+            <div className="rounded-md border border-dashed border-border bg-muted/30 px-3 py-2 text-center text-xs font-medium text-muted-foreground">
+              {tCatalog('chooseVariantForCart')}
+            </div>
+          )}
+        </div>
+      ) : null}
     </article>
   );
 }

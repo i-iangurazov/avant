@@ -15,9 +15,14 @@ import {
   type SearchEntry,
 } from '@plumbing/catalog/catalogApi';
 import { formatPrice } from '@plumbing/catalog/format';
+import { useCartStore, type CartItemInput } from '@/lib/cart/cartStore';
+import { toastError, toastSuccess } from '@/lib/toast';
 import Header from './Header';
 import ProductCard from './ProductCard';
+import CartDrawer from './CartDrawer';
+import FloatingCartBar from './FloatingCartBar';
 import { Button } from '@/components/ui/button';
+import { Sheet } from '@/components/ui/sheet';
 import PwaAutoReload from '@/components/PwaAutoReload';
 import { type EntryMeta } from './SearchWithSuggestions';
 
@@ -33,6 +38,7 @@ const hasActiveCatalogInput = () => {
 function AvantechContent() {
   const { lang } = useLanguage();
   const tCatalog = useTranslations('avantech.catalog');
+  const tCart = useTranslations('avantech.cart');
   const tCommon = useTranslations('common');
   const tErrors = useTranslations('errors');
   const router = useRouter();
@@ -47,12 +53,69 @@ function AvantechContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [submittedSearchQuery, setSubmittedSearchQuery] = useState('');
   const [autoSelectVariantId, setAutoSelectVariantId] = useState<string | null>(null);
+  const [procurementModeEnabled, setProcurementModeEnabled] = useState(false);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isOrdering, setIsOrdering] = useState(false);
   /** ID of the product currently shown in the single-product detail view. */
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const catalogVersionRef = useRef<string | null>(null);
+  const cartItems = useCartStore((state) => state.items);
+  const addToCart = useCartStore((state) => state.addToCart);
+  const increment = useCartStore((state) => state.increment);
+  const decrement = useCartStore((state) => state.decrement);
+  const setQuantity = useCartStore((state) => state.setQuantity);
+  const removeItem = useCartStore((state) => state.removeItem);
+  const clearCart = useCartStore((state) => state.clear);
 
   const currencyLabel = tCommon('labels.currency');
   const formatPriceLocalized = (amount: number) => formatPrice(amount, lang, currencyLabel);
+
+  useEffect(() => {
+    let isActive = true;
+    let isChecking = false;
+
+    const loadSettings = async () => {
+      if (isChecking) return;
+      isChecking = true;
+
+      try {
+        const response = await fetch('/api/catalog/settings', { cache: 'no-store' });
+        if (!response.ok) return;
+        const payload = (await response.json()) as { procurementModeEnabled?: boolean };
+        if (!isActive) return;
+        setProcurementModeEnabled(Boolean(payload.procurementModeEnabled));
+      } finally {
+        isChecking = false;
+      }
+    };
+
+    void loadSettings();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadSettings();
+      }
+    }, CATALOG_VERSION_POLL_MS);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void loadSettings();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      isActive = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!procurementModeEnabled) {
+      setIsCartOpen(false);
+    }
+  }, [procurementModeEnabled]);
 
   useEffect(() => {
     let isActive = true;
@@ -141,6 +204,127 @@ function AvantechContent() {
   }, [catalogError, catalogVersion, lang]);
 
   const { productsById, variantsById } = useMemo(() => indexCatalog(categories), [categories]);
+
+  const cartLines = useMemo(
+    () =>
+      Object.values(cartItems)
+        .filter((item) => item.quantity > 0)
+        .map((item) => ({
+          variantId: item.variantId,
+          productName: item.productName,
+          variantLabel: item.variantLabel,
+          unitPrice: item.price,
+          quantity: item.quantity,
+        })),
+    [cartItems]
+  );
+
+  const totalCount = useMemo(
+    () => cartLines.reduce((sum, line) => sum + line.quantity, 0),
+    [cartLines]
+  );
+
+  const totalPrice = useMemo(
+    () => cartLines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0),
+    [cartLines]
+  );
+
+  const getCartQuantity = useCallback(
+    (variantId: string) => cartItems[variantId]?.quantity ?? 0,
+    [cartItems]
+  );
+
+  const buildCartItemInput = useCallback(
+    (variantId: string): CartItemInput | null => {
+      const variant = variantsById[variantId];
+      if (!variant) return null;
+      const product = productsById[variant.productId];
+      if (!product) return null;
+
+      return {
+        variantId: variant.id,
+        productId: product.id,
+        productName: product.name,
+        variantLabel: variant.label,
+        price: variant.price,
+        imageUrl: product.imageUrl ?? null,
+      };
+    },
+    [productsById, variantsById]
+  );
+
+  const handleAddToCart = (item: CartItemInput) => {
+    addToCart(item);
+    setIsCartOpen(true);
+  };
+
+  const handleIncrement = (variantId: string) => {
+    if (cartItems[variantId]) {
+      increment(variantId);
+      return;
+    }
+
+    const input = buildCartItemInput(variantId);
+    if (input) {
+      addToCart(input);
+    }
+  };
+
+  const handleSetQuantity = (variantId: string, quantity: number) => {
+    if (quantity <= 0) {
+      removeItem(variantId);
+      return;
+    }
+
+    if (cartItems[variantId]) {
+      setQuantity(variantId, quantity);
+      return;
+    }
+
+    const input = buildCartItemInput(variantId);
+    if (input) {
+      addToCart({ ...input, quantity });
+    }
+  };
+
+  const handleOrder = async () => {
+    if (cartLines.length === 0 || isOrdering) return;
+
+    setIsOrdering(true);
+    let didSucceed = false;
+
+    try {
+      const response = await fetch('/api/telegram-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          locale: lang,
+          priceMode: 'wholesale',
+          items: cartLines.map((line) => ({
+            variantId: line.variantId,
+            quantity: line.quantity,
+          })),
+        }),
+      });
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+        throw new Error(payload?.message || tCart('orderFailed'));
+      }
+
+      toastSuccess(tCart('orderSuccess'));
+      clearCart();
+      didSucceed = true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : tErrors('generic');
+      toastError(message);
+    } finally {
+      if (didSucceed) {
+        setIsCartOpen(false);
+      }
+      setIsOrdering(false);
+    }
+  };
 
   /** Per-product metadata used by the search dropdown thumbnail. */
   const productMetaById = useMemo(() => {
@@ -337,6 +521,12 @@ function AvantechContent() {
               highlight={false}
               autoSelectVariantId={autoSelectVariantId}
               formatPrice={formatPriceLocalized}
+              procurementModeEnabled={procurementModeEnabled}
+              getCartQuantity={getCartQuantity}
+              onAddToCart={handleAddToCart}
+              onIncrement={handleIncrement}
+              onDecrement={decrement}
+              onSetQuantity={handleSetQuantity}
             />
           </div>
         </div>
@@ -362,6 +552,12 @@ function AvantechContent() {
               highlight={false}
               autoSelectVariantId={matchedVariantByProductId.get(product.id) ?? null}
               formatPrice={formatPriceLocalized}
+              procurementModeEnabled={procurementModeEnabled}
+              getCartQuantity={getCartQuantity}
+              onAddToCart={handleAddToCart}
+              onIncrement={handleIncrement}
+              onDecrement={decrement}
+              onSetQuantity={handleSetQuantity}
             />
           ))}
         </div>
@@ -392,6 +588,28 @@ function AvantechContent() {
           {renderMainContent()}
         </main>
       </div>
+      {procurementModeEnabled && totalCount > 0 ? (
+        <FloatingCartBar
+          totalLabel={tCart('total')}
+          totalPrice={formatPriceLocalized(totalPrice)}
+          itemCount={totalCount}
+          cartLabel={tCart('title')}
+          onOpenCart={() => setIsCartOpen(true)}
+        />
+      ) : null}
+      <Sheet open={procurementModeEnabled && isCartOpen} onOpenChange={setIsCartOpen}>
+        <CartDrawer
+          lines={cartLines}
+          totalPrice={formatPriceLocalized(totalPrice)}
+          formatPrice={formatPriceLocalized}
+          onIncrement={handleIncrement}
+          onDecrement={decrement}
+          onSetQuantity={handleSetQuantity}
+          onRemove={removeItem}
+          onOrder={handleOrder}
+          isOrdering={isOrdering}
+        />
+      </Sheet>
     </div>
   );
 }

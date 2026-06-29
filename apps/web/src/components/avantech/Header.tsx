@@ -1,7 +1,9 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { Settings } from 'lucide-react';
 import type { SearchEntry } from '@plumbing/catalog/catalogApi';
 import SearchWithSuggestions, { type EntryMeta } from './SearchWithSuggestions';
 
@@ -29,20 +31,18 @@ export default function Header({
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-3 px-4 py-3 md:grid-cols-[auto,1fr] md:items-center md:px-6">
-        <div className="flex items-center justify-between gap-3 md:justify-start">
-          <div className="flex items-center">
-            <Image
-              src="/avantech/avant-logo.png"
-              alt={t('brand')}
-              width={160}
-              height={40}
-              className="h-10 w-auto"
-              priority
-            />
-          </div>
+      <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-3 pr-16 md:flex-row md:items-center md:px-6 md:pr-20">
+        <div className="flex shrink-0 items-center">
+          <Image
+            src="/avantech/avant-logo.png"
+            alt={t('brand')}
+            width={160}
+            height={40}
+            className="h-10 w-auto"
+            priority
+          />
         </div>
-        <div className="flex w-full flex-col gap-2">
+        <div className="flex w-full min-w-0 flex-col gap-2 md:flex-1">
           <SearchWithSuggestions
             entries={entries}
             query={searchQuery}
@@ -53,6 +53,14 @@ export default function Header({
             getEntryMeta={getEntryMeta}
           />
         </div>
+        <Link
+          href="/catalog-settings"
+          aria-label={t('actions.openSettings')}
+          title={t('actions.openSettings')}
+          className="absolute right-4 top-3 inline-flex size-10 items-center justify-center rounded-md border border-transparent text-muted-foreground transition hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 md:right-6 md:top-1/2 md:-translate-y-1/2"
+        >
+          <Settings className="size-5" />
+        </Link>
       </div>
     </header>
   );

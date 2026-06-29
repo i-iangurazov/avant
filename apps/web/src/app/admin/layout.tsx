@@ -29,6 +29,7 @@ export default async function AdminLayout({
     { href: '/admin/orders', label: 'Заказы', roles: [UserRole.ADMIN] },
     { href: '/admin/products', label: 'Товары', roles: [UserRole.ADMIN] },
     { href: '/admin/taxonomy', label: 'Категории', roles: [UserRole.ADMIN] },
+    { href: '/admin/catalog-settings', label: 'Каталог', roles: [UserRole.ADMIN] },
   ];
   const visibleItems = navItems.filter((item) => item.roles.includes(user.role));
 

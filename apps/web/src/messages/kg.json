@@ -36,6 +36,12 @@
   "avantech": {
     "brand": "Avantech Plumbing",
     "actions": {
+      "increaseQty": "Санын көбөйтүү",
+      "decreaseQty": "Санын азайтуу",
+      "qty": "Саны",
+      "removeItem": "Товарды өчүрүү",
+      "addToCart": "Себетке кошуу",
+      "openSettings": "Каталог жөндөөлөрү",
       "selectVariant": "Вариант тандоо: {variant}"
     },
     "attributes": {
@@ -64,7 +70,18 @@
       "searchEmpty": "Бул издөө боюнча товар табылган жок.",
       "priceFrom": "Баасы",
       "selectedPrice": "Варианттын баасы",
-      "backToAll": "Бардык товарлар"
+      "backToAll": "Бардык товарлар",
+      "chooseVariantForCart": "Товарды кошуу үчүн вариант тандаңыз"
+    },
+    "cart": {
+      "title": "Себет",
+      "subtitle": "Заказ берүүдөн мурун товарларды текшериңиз.",
+      "empty": "Себет бош.",
+      "total": "Жалпы",
+      "order": "Заказ берүү",
+      "sending": "Жөнөтүлүүдө...",
+      "orderSuccess": "Заказ менеджерге жөнөтүлдү.",
+      "orderFailed": "Заказды жөнөтүү мүмкүн болгон жок."
     },
     "auth": {
       "title": "Админ кирүү",

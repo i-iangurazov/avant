@@ -36,6 +36,12 @@
   "avantech": {
     "brand": "Avantech Plumbing",
     "actions": {
+      "increaseQty": "Увеличить количество",
+      "decreaseQty": "Уменьшить количество",
+      "qty": "Кол-во",
+      "removeItem": "Удалить товар",
+      "addToCart": "Добавить в корзину",
+      "openSettings": "Настройки каталога",
       "selectVariant": "Выбрать вариант: {variant}"
     },
     "attributes": {
@@ -64,7 +70,18 @@
       "searchEmpty": "По этому запросу товаров нет.",
       "priceFrom": "Цена от",
       "selectedPrice": "Цена варианта",
-      "backToAll": "Все товары"
+      "backToAll": "Все товары",
+      "chooseVariantForCart": "Выберите вариант, чтобы добавить товар"
+    },
+    "cart": {
+      "title": "Корзина",
+      "subtitle": "Проверьте товары перед заказом.",
+      "empty": "Корзина пуста.",
+      "total": "Итого",
+      "order": "Оформить заказ",
+      "sending": "Отправка...",
+      "orderSuccess": "Заказ отправлен менеджеру.",
+      "orderFailed": "Не удалось отправить заказ."
     },
     "auth": {
       "title": "Вход",
