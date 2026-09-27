@@ -202,7 +202,7 @@ model OrderNotificationJob {
 
 model AppSetting {
   key       String   @id
-  value     Json
+  value     Json     @default("{}")
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  updatedAt DateTime @default(now()) @updatedAt
 }

@@ -31,8 +31,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -44,9 +42,13 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
       - name: Prisma validate
-        run: pnpm --filter @qr/db exec prisma validate --schema prisma/schema.prisma
+        run: pnpm --filter @plumbing/db exec prisma validate --schema prisma/schema.prisma
       - name: Prisma migration drift
-        run: pnpm --filter @qr/db exec prisma migrate diff --from-schema-datamodel prisma/schema.prisma --to-migrations prisma/migrations --exit-code
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb --host=localhost --port=5432 --username=postgres plumbing_shadow_test
+          pnpm --filter @plumbing/db exec prisma migrate diff --from-schema-datamodel prisma/schema.prisma --to-migrations prisma/migrations --shadow-database-url postgresql://postgres:postgres@localhost:5432/plumbing_shadow_test --exit-code
       - name: Unit and integration tests
         run: pnpm test
       - name: DB integration tests
