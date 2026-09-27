@@ -1,3 +1,4 @@
+import { withCatalogMutation } from '@/lib/catalogCacheInvalidation';
 import { z } from 'zod';
 import { prisma, Locale, Prisma } from '@plumbing/db';
 import { normalizeCatalogImageUrl } from '@plumbing/catalog/images';
@@ -169,38 +170,40 @@ export async function POST(request: Request) {
   });
   const sortOrder = parsed.data.sortOrder ?? (maxSort._max.sortOrder ?? -1) + 1;
 
-  const product = await prisma.product.create({
-    data: {
-      categoryId: parsed.data.categoryId,
-      subcategoryId: parsed.data.subcategoryId ?? null,
-      sortOrder,
-      slug: slug || undefined,
-      imageUrl,
-      isActive: parsed.data.isActive ?? true,
-      translations: { create: [{ locale: Locale.ru, name }] },
-      variants: {
-        create: variants.map((variant) => ({
-          price: variant.price,
-          priceRetail: variant.price,
-          sku: variant.sku ?? null,
-          isActive: variant.isActive,
-          attributes: {},
-          translations: { create: [{ locale: Locale.ru, label: variant.label }] },
-        })),
+  return withCatalogMutation(async () => {
+    const product = await prisma.product.create({
+      data: {
+        categoryId: parsed.data.categoryId,
+        subcategoryId: parsed.data.subcategoryId ?? null,
+        sortOrder,
+        slug: slug || undefined,
+        imageUrl,
+        isActive: parsed.data.isActive ?? true,
+        translations: { create: [{ locale: Locale.ru, name }] },
+        variants: {
+          create: variants.map((variant) => ({
+            price: variant.price,
+            priceRetail: variant.price,
+            sku: variant.sku ?? null,
+            isActive: variant.isActive,
+            attributes: {},
+            translations: { create: [{ locale: Locale.ru, label: variant.label }] },
+          })),
+        },
       },
-    },
-    include: {
-      translations: { where: { locale: Locale.ru } },
-      variants: { include: { translations: { where: { locale: Locale.ru } } } },
-    },
-  });
+      include: {
+        translations: { where: { locale: Locale.ru } },
+        variants: { include: { translations: { where: { locale: Locale.ru } } } },
+      },
+    });
 
-  return jsonOk({
-    product: {
-      id: product.id,
-      name: product.translations[0]?.name ?? name,
-      imageUrl: normalizeCatalogImageUrl(product.imageUrl),
-      isActive: product.isActive,
-    },
+    return jsonOk({
+      product: {
+        id: product.id,
+        name: product.translations[0]?.name ?? name,
+        imageUrl: normalizeCatalogImageUrl(product.imageUrl),
+        isActive: product.isActive,
+      },
+    });
   });
 }

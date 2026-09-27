@@ -1,3 +1,4 @@
+import { withCatalogMutation } from '@/lib/catalogCacheInvalidation';
 import { z } from 'zod';
 import { prisma, Locale } from '@plumbing/db';
 import { requireAdmin } from '@/lib/auth/requireAdmin';
@@ -89,32 +90,34 @@ export async function PATCH(
     slug = baseSlug ? await buildUniqueSlug(baseSlug, id) : null;
   }
 
-  const updated = await prisma.category.update({
-    where: { id },
-    data: {
-      ...(parsed.data.sortOrder !== undefined ? { sortOrder: parsed.data.sortOrder } : {}),
-      ...(parsed.data.isActive !== undefined ? { isActive: parsed.data.isActive } : {}),
-      ...(slug !== undefined ? { slug: slug || null } : {}),
-    },
-    include: { translations: { where: { locale: Locale.ru } } },
-  });
-
-  if (parsed.data.name !== undefined) {
-    await prisma.categoryTranslation.upsert({
-      where: { categoryId_locale: { categoryId: id, locale: Locale.ru } },
-      update: { name: nextName },
-      create: { categoryId: id, locale: Locale.ru, name: nextName },
+  return withCatalogMutation(async () => {
+    const updated = await prisma.category.update({
+      where: { id },
+      data: {
+        ...(parsed.data.sortOrder !== undefined ? { sortOrder: parsed.data.sortOrder } : {}),
+        ...(parsed.data.isActive !== undefined ? { isActive: parsed.data.isActive } : {}),
+        ...(slug !== undefined ? { slug: slug || null } : {}),
+      },
+      include: { translations: { where: { locale: Locale.ru } } },
     });
-  }
 
-  return jsonOk({
-    category: {
-      id: updated.id,
-      name: parsed.data.name !== undefined ? nextName : updated.translations[0]?.name ?? nextName,
-      slug: updated.slug ?? null,
-      sortOrder: updated.sortOrder,
-      isActive: updated.isActive,
-    },
+    if (parsed.data.name !== undefined) {
+      await prisma.categoryTranslation.upsert({
+        where: { categoryId_locale: { categoryId: id, locale: Locale.ru } },
+        update: { name: nextName },
+        create: { categoryId: id, locale: Locale.ru, name: nextName },
+      });
+    }
+
+    return jsonOk({
+      category: {
+        id: updated.id,
+        name: parsed.data.name !== undefined ? nextName : updated.translations[0]?.name ?? nextName,
+        slug: updated.slug ?? null,
+        sortOrder: updated.sortOrder,
+        isActive: updated.isActive,
+      },
+    });
   });
 }
 
@@ -143,12 +146,14 @@ export async function DELETE(
     );
   }
 
-  await prisma.$transaction([
-    prisma.subcategoryTranslation.deleteMany({ where: { subcategory: { categoryId: id } } }),
-    prisma.subcategory.deleteMany({ where: { categoryId: id } }),
-    prisma.categoryTranslation.deleteMany({ where: { categoryId: id } }),
-    prisma.category.delete({ where: { id } }),
-  ]);
+  return withCatalogMutation(async () => {
+    await prisma.$transaction([
+      prisma.subcategoryTranslation.deleteMany({ where: { subcategory: { categoryId: id } } }),
+      prisma.subcategory.deleteMany({ where: { categoryId: id } }),
+      prisma.categoryTranslation.deleteMany({ where: { categoryId: id } }),
+      prisma.category.delete({ where: { id } }),
+    ]);
 
-  return jsonOk({ categoryId: id });
+    return jsonOk({ categoryId: id });
+  });
 }

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { Prisma, prisma } from '@plumbing/db';
+import { invalidatePublicCatalogSettings } from '@/lib/catalogCacheInvalidation';
 
 export type CatalogSettings = {
   procurementModeEnabled: boolean;
@@ -81,5 +82,6 @@ export const updateCatalogSettings = async (
       "updatedAt" = CURRENT_TIMESTAMP
   `;
 
+  invalidatePublicCatalogSettings();
   return next;
 };

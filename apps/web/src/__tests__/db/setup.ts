@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { PrismaClient, prisma } from '@plumbing/db';
 import { assertTestDatabase, resetDb } from './helpers';
+import { cacheState } from './cacheMock';
 
 const resolveRepoRoot = () => path.resolve(__dirname, '../../../../..');
 
@@ -94,6 +95,8 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  cacheState.entries.clear();
+  cacheState.invalidations.length = 0;
   await resetDb();
 });
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getCatalogSettings, updateCatalogSettings } from '@/lib/catalogSettings';
+import { updateCatalogSettings } from '@/lib/catalogSettings';
+import { getCachedCatalogSettings } from '@/lib/cachedCatalog';
 import { jsonErrorFromZod, jsonOk } from '@/lib/apiResponse';
 
 export const runtime = 'nodejs';
@@ -10,7 +11,7 @@ const settingsSchema = z.object({
 });
 
 export async function GET() {
-  const settings = await getCatalogSettings();
+  const settings = await getCachedCatalogSettings();
   return NextResponse.json(settings, { headers: { 'Cache-Control': 'no-store' } });
 }
 

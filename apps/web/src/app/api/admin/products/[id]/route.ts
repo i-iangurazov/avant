@@ -1,3 +1,4 @@
+import { withCatalogMutation } from '@/lib/catalogCacheInvalidation';
 import { z } from 'zod';
 import { prisma, Locale, Prisma } from '@plumbing/db';
 import { normalizeCatalogImageUrl } from '@plumbing/catalog/images';
@@ -184,46 +185,48 @@ export async function PATCH(
     return jsonError({ code: 'invalid_image_url', message: 'Некорректный URL изображения.' }, 400);
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.product.update({
-      where: { id },
-      data: {
-        categoryId: parsed.data.categoryId,
-        subcategoryId: parsed.data.subcategoryId ?? null,
-        sortOrder,
-        slug: slug === undefined ? existing.slug : slug,
-        imageUrl,
-        isActive: parsed.data.isActive ?? existing.isActive,
-      },
-    });
-
-    await tx.productTranslation.upsert({
-      where: { productId_locale: { productId: id, locale: Locale.ru } },
-      update: { name },
-      create: { productId: id, locale: Locale.ru, name },
-    });
-
-    await tx.variantTranslation.deleteMany({
-      where: { variant: { productId: id } },
-    });
-    await tx.variant.deleteMany({ where: { productId: id } });
-
-    for (const variant of variants) {
-      await tx.variant.create({
+  return withCatalogMutation(async () => {
+    await prisma.$transaction(async (tx) => {
+      await tx.product.update({
+        where: { id },
         data: {
-          productId: id,
-          price: variant.price,
-          priceRetail: variant.price,
-          sku: variant.sku ?? null,
-          isActive: variant.isActive,
-          attributes: {},
-          translations: { create: [{ locale: Locale.ru, label: variant.label }] },
+          categoryId: parsed.data.categoryId,
+          subcategoryId: parsed.data.subcategoryId ?? null,
+          sortOrder,
+          slug: slug === undefined ? existing.slug : slug,
+          imageUrl,
+          isActive: parsed.data.isActive ?? existing.isActive,
         },
       });
-    }
-  });
 
-  return jsonOk({ productId: id });
+      await tx.productTranslation.upsert({
+        where: { productId_locale: { productId: id, locale: Locale.ru } },
+        update: { name },
+        create: { productId: id, locale: Locale.ru, name },
+      });
+
+      await tx.variantTranslation.deleteMany({
+        where: { variant: { productId: id } },
+      });
+      await tx.variant.deleteMany({ where: { productId: id } });
+
+      for (const variant of variants) {
+        await tx.variant.create({
+          data: {
+            productId: id,
+            price: variant.price,
+            priceRetail: variant.price,
+            sku: variant.sku ?? null,
+            isActive: variant.isActive,
+            attributes: {},
+            translations: { create: [{ locale: Locale.ru, label: variant.label }] },
+          },
+        });
+      }
+    });
+
+    return jsonOk({ productId: id });
+  });
 }
 
 export async function DELETE(
@@ -266,12 +269,14 @@ export async function DELETE(
     }
   }
 
-  await prisma.$transaction([
-    prisma.variantTranslation.deleteMany({ where: { variant: { productId: id } } }),
-    prisma.variant.deleteMany({ where: { productId: id } }),
-    prisma.productTranslation.deleteMany({ where: { productId: id } }),
-    prisma.product.delete({ where: { id } }),
-  ]);
+  return withCatalogMutation(async () => {
+    await prisma.$transaction([
+      prisma.variantTranslation.deleteMany({ where: { variant: { productId: id } } }),
+      prisma.variant.deleteMany({ where: { productId: id } }),
+      prisma.productTranslation.deleteMany({ where: { productId: id } }),
+      prisma.product.delete({ where: { id } }),
+    ]);
 
-  return jsonOk({ productId: id });
+    return jsonOk({ productId: id });
+  });
 }

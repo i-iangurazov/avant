@@ -1,3 +1,4 @@
+import { withCatalogMutation } from '@/lib/catalogCacheInvalidation';
 import { z } from 'zod';
 import { prisma, Locale } from '@plumbing/db';
 import { requireAdmin } from '@/lib/auth/requireAdmin';
@@ -49,23 +50,25 @@ export async function POST(request: Request) {
   const maxSort = await prisma.category.aggregate({ _max: { sortOrder: true } });
   const sortOrder = parsed.data.sortOrder ?? (maxSort._max.sortOrder ?? -1) + 1;
 
-  const category = await prisma.category.create({
-    data: {
-      sortOrder,
-      slug: slug || undefined,
-      isActive: parsed.data.isActive ?? true,
-      translations: { create: [{ locale: Locale.ru, name }] },
-    },
-    include: { translations: { where: { locale: Locale.ru } } },
-  });
+  return withCatalogMutation(async () => {
+    const category = await prisma.category.create({
+      data: {
+        sortOrder,
+        slug: slug || undefined,
+        isActive: parsed.data.isActive ?? true,
+        translations: { create: [{ locale: Locale.ru, name }] },
+      },
+      include: { translations: { where: { locale: Locale.ru } } },
+    });
 
-  return jsonOk({
-    category: {
-      id: category.id,
-      name: category.translations[0]?.name ?? name,
-      slug: category.slug ?? null,
-      sortOrder: category.sortOrder,
-      isActive: category.isActive,
-    },
+    return jsonOk({
+      category: {
+        id: category.id,
+        name: category.translations[0]?.name ?? name,
+        slug: category.slug ?? null,
+        sortOrder: category.sortOrder,
+        isActive: category.isActive,
+      },
+    });
   });
 }

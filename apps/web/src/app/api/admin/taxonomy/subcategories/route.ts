@@ -1,3 +1,4 @@
+import { withCatalogMutation } from '@/lib/catalogCacheInvalidation';
 import { z } from 'zod';
 import { prisma, Locale } from '@plumbing/db';
 import { requireAdmin } from '@/lib/auth/requireAdmin';
@@ -62,25 +63,27 @@ export async function POST(request: Request) {
   });
   const sortOrder = parsed.data.sortOrder ?? (maxSort._max.sortOrder ?? -1) + 1;
 
-  const subcategory = await prisma.subcategory.create({
-    data: {
-      categoryId: category.id,
-      sortOrder,
-      slug: slug || undefined,
-      isActive: parsed.data.isActive ?? true,
-      translations: { create: [{ locale: Locale.ru, name }] },
-    },
-    include: { translations: { where: { locale: Locale.ru } } },
-  });
+  return withCatalogMutation(async () => {
+    const subcategory = await prisma.subcategory.create({
+      data: {
+        categoryId: category.id,
+        sortOrder,
+        slug: slug || undefined,
+        isActive: parsed.data.isActive ?? true,
+        translations: { create: [{ locale: Locale.ru, name }] },
+      },
+      include: { translations: { where: { locale: Locale.ru } } },
+    });
 
-  return jsonOk({
-    subcategory: {
-      id: subcategory.id,
-      name: subcategory.translations[0]?.name ?? name,
-      slug: subcategory.slug ?? null,
-      sortOrder: subcategory.sortOrder,
-      isActive: subcategory.isActive,
-      categoryId: subcategory.categoryId,
-    },
+    return jsonOk({
+      subcategory: {
+        id: subcategory.id,
+        name: subcategory.translations[0]?.name ?? name,
+        slug: subcategory.slug ?? null,
+        sortOrder: subcategory.sortOrder,
+        isActive: subcategory.isActive,
+        categoryId: subcategory.categoryId,
+      },
+    });
   });
 }
